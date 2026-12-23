@@ -3130,6 +3130,7 @@
     let activeCategory = 'Semua';
     let searchQuery = '';
     let photosMap = {}; // { [id]: dataURL or objectURL }
+    let bundledPhotos = {};
     let filteredItems = [...timelineData];
     let currentSlideIndex = 0;
     let targetUploadId = null;
@@ -3157,25 +3158,14 @@
 
     async function loadBundledPhotos() {
       try {
-        const response = await fetch('./screenshots/manifest.json', { cache: 'no-store' });
-        if (!response.ok) return;
-        const manifest = await response.json();
-        let changed = false;
-
-        Object.entries(manifest).forEach(([id, path]) => {
-          if (!photosMap[id]) {
-            photosMap[id] = path;
-            changed = true;
-          }
-        });
-
-        if (changed) {
-          savePhotosToStorage();
-          updateStats();
-          renderGrid();
-        }
+        const response = await fetch('/screenshots/manifest.json');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        bundledPhotos = await response.json();
+        updateStats();
+        renderGrid();
       } catch (e) {
         console.warn('Tidak bisa memuat screenshot bawaan:', e);
+        showToast('Screenshot bawaan tidak dapat dimuat. Coba muat ulang halaman.', 'warning');
       }
     }
 
@@ -3228,7 +3218,7 @@
     // Update Summary Stats
     function updateStats() {
       document.getElementById('stat-total-items').textContent = timelineData.length;
-      const uploadedCount = Object.keys(photosMap).filter(k => Boolean(photosMap[k])).length;
+      const uploadedCount = timelineData.filter(item => photosMap[item.id] || bundledPhotos[item.id]).length;
       document.getElementById('stat-uploaded-count').textContent = uploadedCount;
     }
 
@@ -3313,7 +3303,7 @@
 
       empty.classList.add('hidden');
       grid.innerHTML = filteredItems.map((item, idx) => {
-        const photo = photosMap[item.id];
+        const photo = photosMap[item.id] || bundledPhotos[item.id];
         const badgeStyle = categoryColors[item.category] || 'bg-slate-100 text-slate-700 border-slate-200';
 
         return `
@@ -3321,7 +3311,7 @@
             <!-- Image / Upload Zone -->
             <div class="drop-zone relative aspect-[16/10] bg-slate-100 border-b border-slate-200/70 overflow-hidden group cursor-pointer" data-id="${item.id}">
               ${photo
-                ? `<img src="${photo}" alt="${item.title}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />
+                ? `<img src="${photo}" alt="${item.title}" loading="lazy" decoding="async" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />
                    <div class="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/40 transition flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 no-print">
                      <button type="button" class="btn-card-upload px-3 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold shadow hover:bg-slate-100 transition cursor-pointer" data-id="${item.id}">
                        Ganti Foto
@@ -3364,7 +3354,7 @@
         `;
       }).join('');
 
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
       attachCardEvents();
     }
 
