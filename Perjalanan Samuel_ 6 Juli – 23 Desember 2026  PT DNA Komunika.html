@@ -3155,6 +3155,30 @@
       }
     }
 
+    async function loadBundledPhotos() {
+      try {
+        const response = await fetch('./screenshots/manifest.json', { cache: 'no-store' });
+        if (!response.ok) return;
+        const manifest = await response.json();
+        let changed = false;
+
+        Object.entries(manifest).forEach(([id, path]) => {
+          if (!photosMap[id]) {
+            photosMap[id] = path;
+            changed = true;
+          }
+        });
+
+        if (changed) {
+          savePhotosToStorage();
+          updateStats();
+          renderGrid();
+        }
+      } catch (e) {
+        console.warn('Tidak bisa memuat screenshot bawaan:', e);
+      }
+    }
+
     // Toast notification helper (replaces alert)
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
@@ -3467,6 +3491,7 @@
       applyFilters();
       updateStats();
       lucide.createIcons();
+      loadBundledPhotos();
 
       // Search
       document.getElementById('search-input').addEventListener('input', (e) => {
